@@ -1,0 +1,21 @@
+# Project Celestial - Backend Dependencies
+
+# Web Framework
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+websockets>=12.0
+
+# Computer Vision
+opencv-python>=4.8.0
+mediapipe>=0.10.0
+
+# AI/LLM
+groq>=0.4.0
+httpx>=0.25.0
+
+# Configuration
+pydantic-settings>=2.0.0
+python-dotenv>=1.0.0
+
+# Utilities
+numpy>=1.24.0

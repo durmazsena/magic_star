@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌌 Project Celestial</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <!-- Three.js Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- Camera Preview (sol üst köşe) -->
+    <div id="camera-preview">
+        <video id="camera-feed" autoplay muted playsinline></video>
+    </div>
+
+    <!-- Debug Panel -->
+    <div id="debug-panel">
+        <div class="status-indicator" id="ws-status">
+            <span class="dot"></span>
+            <span class="text">Bağlanıyor...</span>
+        </div>
+        <div class="mode-display">
+            <span class="label">Mod:</span>
+            <span class="value" id="current-mode">BEKLEME</span>
+        </div>
+        <div class="coord-display">
+            <span class="label">Hedef:</span>
+            <span class="value" id="target-coords">-</span>
+        </div>
+        <div class="stats">
+            <span id="particle-count">5000</span> parçacık
+        </div>
+    </div>
+
+    <!-- Mode indicator (büyük görsel) -->
+    <div id="mode-indicator"></div>
+
+    <!-- Scripts -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    <script type="module" src="js/main.js"></script>
+</body>
+
+</html>
