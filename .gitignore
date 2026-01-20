@@ -50,3 +50,6 @@ venv.bak/
 node_modules/
 .npm
 dist/
+
+# Internal Planning
+project_plan.md
