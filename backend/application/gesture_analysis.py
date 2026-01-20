@@ -135,40 +135,51 @@ class GestureAnalysisUseCase:
     def _is_index_extended(self, hand_state: HandState) -> bool:
         """
         AKIS için: SADECE işaret parmağı uzatılmış mı?
-        Diğer parmaklar (orta, yüzük, serçe) kapalı olmalı.
+        - İşaret parmağı mesafe tabanlı açık olmalı.
+        - Başparmak KESİNLİKLE kapalı olmalı.
+        - Diğer tüm parmaklar kapalı olmalı.
         """
         if hand_state.landmarks is None or len(hand_state.landmarks.landmarks) < 21:
             return False
         
         landmarks = hand_state.landmarks.landmarks
+        wrist = landmarks[0].coordinates
         
-        # İşaret parmağı: tip=8, pip=6
+        # 1. İşaret parmağı kontrolü (tip=8, mcp=5)
         index_tip = landmarks[8].coordinates
-        index_pip = landmarks[6].coordinates
-        index_extended = index_tip.y < index_pip.y
+        index_mcp = landmarks[5].coordinates
+        dist_index_tip = ((index_tip.x - wrist.x)**2 + (index_tip.y - wrist.y)**2)**0.5
+        dist_index_mcp = ((index_mcp.x - wrist.x)**2 + (index_mcp.y - wrist.y)**2)**0.5
+        index_extended = dist_index_tip > dist_index_mcp * 1.2
         
         if not index_extended:
             return False
+            
+        # 2. Başparmak kontrolü (tip=4, mcp=2) - KESİNLİKLE KAPALI OLMALI
+        thumb_tip = landmarks[4].coordinates
+        thumb_mcp = landmarks[2].coordinates
+        thumb_reach = ((thumb_tip.x - thumb_mcp.x)**2 + (thumb_tip.y - thumb_mcp.y)**2)**0.5
+        thumb_open = thumb_reach > 0.07 # Başparmak için mesafe eşiği
         
-        # Orta parmak kapalı mı? tip=12, pip=10
-        middle_tip = landmarks[12].coordinates
-        middle_pip = landmarks[10].coordinates
-        middle_extended = middle_tip.y < middle_pip.y
+        if thumb_open:
+            return False
         
-        # Yüzük parmak kapalı mı? tip=16, pip=14
+        # 3. Diğer parmaklar kapalı mı?
+        # Orta parmak: tip=12, mcp=9
+        mid_tip = landmarks[12].coordinates
+        mid_mcp = landmarks[9].coordinates
+        dist_mid_tip = ((mid_tip.x - wrist.x)**2 + (mid_mid_y := mid_tip.y - wrist.y)**2)**0.5
+        dist_mid_mcp = ((mid_mcp.x - wrist.x)**2 + (mid_mcp.y - wrist.y)**2)**0.5
+        mid_extended = dist_mid_tip > dist_mid_mcp * 1.1
+        
+        # Yüzük parmak: tip=16, mcp=13
         ring_tip = landmarks[16].coordinates
-        ring_pip = landmarks[14].coordinates
-        ring_extended = ring_tip.y < ring_pip.y
+        ring_mcp = landmarks[13].coordinates
+        dist_ring_tip = ((ring_tip.x - wrist.x)**2 + (ring_tip.y - wrist.y)**2)**0.5
+        dist_ring_mcp = ((ring_mcp.x - wrist.x)**2 + (ring_mcp.y - wrist.y)**2)**0.5
+        ring_extended = dist_ring_tip > dist_ring_mcp * 1.1
         
-        # Serçe parmak kapalı mı? tip=20, pip=18
-        pinky_tip = landmarks[20].coordinates
-        pinky_pip = landmarks[18].coordinates
-        pinky_extended = pinky_tip.y < pinky_pip.y
-        
-        # AKIS: Sadece işaret parmağı açık, diğerleri kapalı
-        other_fingers_closed = not middle_extended and not ring_extended and not pinky_extended
-        
-        return index_extended and other_fingers_closed
+        return index_extended and not thumb_open and not mid_extended and not ring_extended
 
     async def _analyze_bg(self, frame):
         """Background task for Groq analysis"""

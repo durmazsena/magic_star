@@ -10,7 +10,7 @@ export class ParticleSystem {
     constructor(scene, count = 2000) { // Fewer particles with trails
         this.scene = scene;
         this.count = count;
-        this.trailLength = 8; // Each particle has 8 points in trail
+        this.trailLength = 20; // LIFSI YAPI: Kuyruk boyu uzatıldı (8 -> 20)
 
         // Current positions
         this.positions = [];
@@ -104,6 +104,9 @@ export class ParticleSystem {
         this.geometry.setIndex(indices);
 
         this.material = new THREE.ShaderMaterial({
+            uniforms: {
+                uGlow: { value: 1.0 }
+            },
             vertexShader: this.vertexShader(),
             fragmentShader: this.fragmentShader(),
             transparent: true,
@@ -136,11 +139,13 @@ export class ParticleSystem {
         return `
             varying vec3 vColor;
             varying float vAlpha;
+            uniform float uGlow;
             
             void main() {
-                // Glow effect - brighter color with alpha
-                vec3 glowColor = vColor * 1.5;
-                gl_FragColor = vec4(glowColor, vAlpha * 0.8);
+                // Mod bazlı parlaklık kontrolü (uGlow)
+                vec3 glowColor = vColor * uGlow; 
+                float finalAlpha = pow(vAlpha, 1.5) * 0.9;
+                gl_FragColor = vec4(glowColor, finalAlpha);
             }
         `;
     }
@@ -160,13 +165,14 @@ export class ParticleSystem {
 
     getSplitTargets(splitCount) {
         const targets = [];
-        const radius = 5;
+        const radius = 4; // Gruplar arası mesafe
         for (let i = 0; i < splitCount; i++) {
             const angle = (i / splitCount) * Math.PI * 2 - Math.PI / 2;
+            // ELİ TAKİP ET: Target noktalarını mevcut el konumuna (this.target) göre hesapla
             targets.push({
-                x: Math.cos(angle) * radius,
-                y: Math.sin(angle) * radius,
-                z: 0
+                x: this.target.x + Math.cos(angle) * radius,
+                y: this.target.y + Math.sin(angle) * radius,
+                z: this.target.z || 0
             });
         }
         return targets;
@@ -175,6 +181,9 @@ export class ParticleSystem {
     update(physics, deltaTime) {
         const phys = physics.getPhysics();
         const targetColor = physics.getColor();
+
+        // Update glow uniform
+        this.material.uniforms.uGlow.value = phys.glow;
 
         const splitTargets = phys.splitTargets > 1
             ? this.getSplitTargets(phys.splitTargets)
@@ -200,43 +209,68 @@ export class ParticleSystem {
             // Calculate force
             const dx = activeTarget.x - pos.x;
             const dy = activeTarget.y - pos.y;
-            const dz = -pos.z;
+            const dz = (activeTarget.z || 0) - pos.z;
             const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
             let force = phys.attraction;
 
-            // Patlama modu - itme
-            if (phys.repulsion && dist < 10) {
-                force = -phys.repulsionForce * (1 - dist / 10);
+            // --- GECİKMELİ TAKİP (Lagging Effect) ---
+            // Her parçacık için çekim gücünü hafifçe değiştirerek "kuyruk" oluştur
+            if (phys.attraction > 0) {
+                const lagFactor = 0.5 + (i / this.count) * 0.5; // %50 ile %100 arası güç
+                force *= lagFactor;
             }
 
-            // MinRadius - çok yaklaşınca it (kümelenmeyi önle)
+            // --- 1. BOŞTA SÜZÜLME (Idle Drift) ---
+            if (force === 0) {
+                // Rastgele ama yumuşak sürüklenme (Perlin noise benzeri basit drift)
+                const time = Date.now() * 0.0005;
+                vel.x += Math.sin(time + i * 0.1) * 0.002;
+                vel.y += Math.cos(time + i * 0.15) * 0.002;
+                vel.z += Math.sin(time * 0.8 + i) * 0.002;
+            }
+
+            // --- 2. GÜÇLÜ İTME (Fibrous Organization) ---
             const minR = phys.minRadius || 2;
-            if (dist < minR && !phys.repulsion) {
-                // Merkeze çok yakın - hafifçe it
-                force = -0.05 * (1 - dist / minR);
+            if (dist < minR && force > 0) {
+                const repulsionFactor = Math.pow(1 - dist / minR, 2);
+                force = -0.8 * repulsionFactor;
+
+                // Spiral yörüngeye zorla
+                const tangX = -(pos.y - activeTarget.y);
+                const tangY = (pos.x - activeTarget.x);
+                vel.x += tangX * 0.015;
+                vel.y += tangY * 0.015;
             }
 
-            if (dist > 0.01) {
+            // Patlama modu
+            if (phys.repulsion && dist < 20) {
+                force = -phys.repulsionForce * (1 - dist / 20);
+            }
+
+            if (dist > 0.01 && force !== 0) {
                 vel.x += (dx / dist) * force;
                 vel.y += (dy / dist) * force;
-                vel.z += dz * 0.02;
+                vel.z += (dz / dist) * force * 0.5;
             }
 
-            // Rotation
+            // Rotation (Girdap etkisi)
             if (phys.rotation > 0) {
                 const sin = Math.sin(phys.rotation);
-                vel.x += (-(pos.y - activeTarget.y) * sin) * 0.1;
-                vel.y += ((pos.x - activeTarget.x) * sin) * 0.1;
+                // Orbit hızı
+                vel.x += (-(pos.y - activeTarget.y) * sin) * 0.15;
+                vel.y += ((pos.x - activeTarget.x) * sin) * 0.15;
             }
 
-            // Spread noise
+            // Spread noise (Liflerin ayrışması için çok önemli!)
+            // Liflerin birbirine yapışmasını önlemek için rastgele itme
             const noiseScale = phys.spread * 0.3;
             vel.x += (Math.random() - 0.5) * noiseScale;
             vel.y += (Math.random() - 0.5) * noiseScale;
+            vel.z += (Math.random() - 0.5) * noiseScale;
 
-            // Friction
-            const friction = phys.trail ? 0.92 : 0.95;
+            // Friction (Sürtünme - Akışkanlık hissi için)
+            const friction = phys.friction || 0.95;
             vel.x *= friction;
             vel.y *= friction;
             vel.z *= friction;
@@ -246,25 +280,19 @@ export class ParticleSystem {
             pos.y += vel.y;
             pos.z += vel.z;
 
-            // Sınır kontrolü - ekrandan çıkmasını önle
-            const maxX = this.sceneWidth * 0.6;
-            const maxY = this.sceneHeight * 0.6;
-            const maxZ = 10;
-
-            if (Math.abs(pos.x) > maxX) {
-                pos.x = Math.sign(pos.x) * maxX;
-                vel.x *= -0.5; // Geri sektir
-            }
-            if (Math.abs(pos.y) > maxY) {
-                pos.y = Math.sign(pos.y) * maxY;
-                vel.y *= -0.5;
-            }
-            if (Math.abs(pos.z) > maxZ) {
-                pos.z = Math.sign(pos.z) * maxZ;
-                vel.z *= -0.5;
+            // KÜRESEL SINIR KONTROLÜ (Dikdörtgen yerine Küre)
+            // Girdabın "kutuya" çarpıp şekil bozmasını engeller
+            const maxRadius = 40.0;
+            const distFromCenter = Math.sqrt(pos.x * pos.x + pos.y * pos.y + pos.z * pos.z);
+            if (distFromCenter > maxRadius) {
+                const ratio = maxRadius / distFromCenter;
+                pos.x *= ratio;
+                pos.y *= ratio;
+                pos.z *= ratio;
+                vel.multiplyScalar(-0.2); // Sınıra çarpınca hız kaybet
             }
 
-            // Update trail - shift old positions
+            // Update trail
             for (let j = this.trailLength - 1; j > 0; j--) {
                 trail[j].copy(trail[j - 1]);
             }
@@ -278,7 +306,7 @@ export class ParticleSystem {
                 positionAttr[idx + 2] = trail[j].z;
             }
 
-            // Update color (lerp)
+            // Update color
             const color = this.colors[i];
             color.r += (targetColor.r - color.r) * 0.03;
             color.g += (targetColor.g - color.g) * 0.03;

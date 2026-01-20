@@ -11,22 +11,18 @@ from domain.entities import HandState
 class StateChangeDetector:
     """
     El durumundaki değişimleri algılar.
-    Compactness (el sıkılık) değişimine göre tetikler.
-    Yüksek eşik = daha az API çağrısı.
+    Compactness ve Parmak Sayısı değişimine göre tetikler.
     """
     
-    def __init__(self, threshold: float = 0.12):  # %12 eşik - dengeli
+    def __init__(self, threshold: float = 0.08):  # %8 eşik - daha hassas
         self.threshold = threshold
         self._previous_compactness: float = 0.0
+        self._previous_finger_count: int = 0
         self._previous_detected: bool = False
     
     def has_changed(self, current_state: HandState) -> bool:
         """
-        El sıkılığı (compactness) önemli ölçüde değişti mi?
-        
-        Sadece büyük değişimlerde tetiklenir:
-        - Yumruk → Açık el
-        - Açık el → Yumruk
+        El durumunda önemli bir değişim oldu mu?
         """
         # El algılama durumu değişti
         if current_state.is_detected != self._previous_detected:
@@ -36,14 +32,21 @@ class StateChangeDetector:
         if not current_state.is_detected:
             return False
         
-        # Compactness değişimini kontrol et
+        # 1. Parmak sayısı değişti mi? (En önemli tetikleyici)
+        if current_state.finger_count != self._previous_finger_count:
+            return True
+            
+        # 2. Compactness (sıkılık) değişimi
         change = abs(current_state.compactness - self._previous_compactness)
-        
-        return change > self.threshold
+        if change > self.threshold:
+            return True
+            
+        return False
     
     def update(self, state: HandState) -> None:
         """Önceki durumu güncelle"""
         self._previous_compactness = state.compactness
+        self._previous_finger_count = state.finger_count
         self._previous_detected = state.is_detected
     
     def reset(self) -> None:

@@ -36,25 +36,24 @@ class GroqVisionAnalyzer:
         "MOD_BOSTA": GestureMode.IDLE
     }
     
-    USER_PROMPT = """Analyze the hand gesture.
+    USER_PROMPT = """Analyze the hand gesture accurately. 
+    NOTE: The user may have small hands, so look closely at the gaps between fingers and tip positions.
 
-STEP 1 - COUNT EXTENDED FINGERS:
-- Count ONLY fingers that are FULLY EXTENDED (straight, not bent)
-- Thumb counts only if it's clearly pointing outward
-- Curled/bent fingers = NOT COUNTED
-- Fingers in a fist position = NOT COUNTED
+    STEP 1 - COUNT EXTENDED FINGERS:
+    - Count ONLY fingers that are FULLY EXTENDED (forming a long line from the palm)
+    - Thumb counts if it's pointing away from the palm (not tucked in)
+    - Be very careful: 2, 3, and 4 finger gestures must be clearly distinguished by checking the gaps.
+    - If fingers are close but extended, count them.
 
-STEP 2 - CLASSIFY:
-- 0 fingers extended (fist) -> MOD_GIRDAP
-- Just 2 fingers extended (V sign) -> MOD_IKILI
-- Just 3 fingers extended -> MOD_UCLU
-- Just 4 fingers extended -> MOD_DORTLU
-- 5 fingers extended (open hand) -> MOD_SERBEST
+    ***IMPORTANT*** STEP 2 - CLASSIFY:
+    - 0 fingers extended (fist) -> MOD_GIRDAP
+    - 1 finger extended -> MOD_AKIS (Note: HandTracking handles this, but classify here for consistency)
+    - 2 opened fingers -> MOD_IKILI
+    - 3 opened fingers -> MOD_UCLU
+    - 4 opened fingers -> MOD_DORTLU
+    - 5 opened fingers (open hand) -> MOD_SERBEST
 
-If unsure, pick the closest match.
-
-CRITICAL: Respond with ONLY the code (e.g. MOD_GIRDAP). 
-DO NOT write explanations, steps, or anything else. JUST the code."""
+    CRITICAL: Respond with ONLY the code (e.g. MOD_GIRDAP). DO NOT write explanations."""
 
     def __init__(self):
         settings = get_settings()

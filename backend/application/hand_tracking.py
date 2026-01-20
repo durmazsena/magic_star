@@ -57,41 +57,36 @@ class HandTrackingUseCase:
     
     def _count_extended_fingers(self, landmarks: HandLandmarks) -> int:
         """
-        Açık parmak sayısını hesapla.
-        MediaPipe landmark'larını kullanarak her parmağın
-        açık mı kapalı mı olduğunu tespit eder.
-        
-        Returns:
-            0-5 arası parmak sayısı
+        Açık parmak sayısını hesapla (Mesafe Tabanlı - Küçük El Dostu).
+        Parmak ucunun bileğe uzaklığını, eklemin bileğe uzaklığı ile kıyaslar.
+        Bu yöntem elin açısı ve boyutu ne olursa olsun daha istikrarlıdır.
         """
         if len(landmarks.landmarks) < 21:
             return 0
         
         extended_count = 0
+        wrist = landmarks.landmarks[0].coordinates
         
         # Her parmak için kontrol et
         for i in range(5):
             tip_idx = self.FINGER_TIPS[i]
-            pip_idx = self.FINGER_PIPS[i]
-            mcp_idx = self.FINGER_MCPS[i]
+            mcp_idx = self.FINGER_MCPS[i] # Taban eklem
             
             tip = landmarks.landmarks[tip_idx].coordinates
-            pip = landmarks.landmarks[pip_idx].coordinates
             mcp = landmarks.landmarks[mcp_idx].coordinates
             
-            if i == 0:  # Başparmak - yatay kontrol
-                # Başparmak için x koordinatı kontrolü
-                wrist = landmarks.landmarks[0].coordinates
-                # Sağ el için: tip.x > pip.x, Sol el için tersi
-                # Basit yaklaşım: MCP'ye göre uzaklık
-                thumb_extended = abs(tip.x - mcp.x) > 0.05
-                if thumb_extended:
+            # Bileğe olan uzaklıkları hesapla
+            dist_tip = ((tip.x - wrist.x)**2 + (tip.y - wrist.y)**2)**0.5
+            dist_mcp = ((mcp.x - wrist.x)**2 + (mcp.y - wrist.y)**2)**0.5
+            
+            if i == 0:  # Başparmak
+                # Başparmak için MCP ve Tip arası mesafe önemli
+                thumb_dist = ((tip.x - mcp.x)**2 + (tip.y - mcp.y)**2)**0.5
+                if thumb_dist > 0.06: # Başparmak açıksa MCP'den uzaklaşır
                     extended_count += 1
             else:
-                # Diğer parmaklar - dikey kontrol
-                # Parmak ucu PIP ekleminden yukarıdaysa açık
-                # (y koordinatı küçükse yukarıda - MediaPipe koordinat sistemi)
-                if tip.y < pip.y:
+                # Diğer parmaklar: Uç, tabandan belirgin şekilde uzaksa açıktır
+                if dist_tip > dist_mcp * 1.2: 
                     extended_count += 1
         
         return extended_count

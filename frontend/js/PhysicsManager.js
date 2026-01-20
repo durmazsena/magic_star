@@ -5,7 +5,7 @@
 
 export const MODE_COLORS = {
     MOD_BOSTA: { primary: 0x444444, secondary: 0x111111 },
-    MOD_AKIS: { primary: 0x00ffff, secondary: 0x0033ff },
+    MOD_AKIS: { primary: 0x00a8a8, secondary: 0x004466 }, // DAHA MAT CYAN (0x00ffff -> 0x00a8a8)
     MOD_SERBEST: { primary: 0xff00aa, secondary: 0xaa00ff },
     MOD_GIRDAP: { primary: 0xff3300, secondary: 0x660000 },
     MOD_IKILI: { primary: 0x00ffaa, secondary: 0x00aa44 },
@@ -16,77 +16,93 @@ export const MODE_COLORS = {
 
 export const MODE_PHYSICS = {
     MOD_BOSTA: {
-        attraction: 0.005,  // Çok zayıf çekim
-        spread: 0.4,        // Yüksek dağılım
-        rotation: 0.01,     // Hafif dönüş
-        minRadius: 4,       // Minimum mesafe - kümelenmesini önler
+        attraction: 0,
+        spread: 0.05,
+        rotation: 0,
+        minRadius: 0,
         trail: false,
         repulsion: false,
-        splitTargets: 1
+        splitTargets: 1,
+        friction: 0.85,
+        glow: 0.5           // MAT
     },
     MOD_AKIS: {
-        attraction: 0.08,   // Orta çekim - hepsi bir noktaya toplanmasın
-        spread: 0.25,       // Dağınık spiral akış
-        rotation: 0.02,     // Hafif spiral
-        minRadius: 2,       // Yaklaşmasına izin ver ama yapışmasın
+        attraction: 0.012,
+        spread: 0.1,
+        rotation: 0,
+        minRadius: 2.5,     // DAHA GENİŞ DAĞILIM (1.0 -> 2.5) - Üst üste binmeyi engeller
         trail: true,
         repulsion: false,
-        splitTargets: 1
+        splitTargets: 1,
+        friction: 0.94,
+        glow: 0.7           // NEON DEĞİL, DAHA MAT (1.3 -> 0.7)
     },
     MOD_SERBEST: {
-        attraction: 0.01,   // Çok zayıf
-        spread: 0.6,        // Yüksek dağılım
-        rotation: 0.005,
-        minRadius: 5,
+        attraction: 0.005,
+        spread: 0.5,
+        rotation: 0,
+        minRadius: 8,
         trail: false,
         repulsion: false,
-        splitTargets: 1
+        splitTargets: 1,
+        friction: 0.95,
+        glow: 1.0
     },
     MOD_GIRDAP: {
-        attraction: 0.06,   // DÜŞÜK çekim - merkeze yapışmasın
-        spread: 0.15,
-        rotation: 0.35,     // YÜKSEK dönüş - kara delik etkisi
-        minRadius: 3,       // Merkeze çok yaklaşmasın
+        attraction: 0.08,
+        spread: 0.04,
+        rotation: 0.08,
+        minRadius: 1.0,
         trail: true,
         repulsion: false,
-        splitTargets: 1
+        splitTargets: 1,
+        friction: 0.92,
+        glow: 1.2           // Girdap parlak kalabilir
     },
     MOD_IKILI: {
-        attraction: 0.06,
-        spread: 0.2,
-        rotation: 0.02,
-        minRadius: 2,
+        attraction: 0.018,
+        spread: 0.12,
+        rotation: 0,
+        minRadius: 4,
         trail: true,
         repulsion: false,
-        splitTargets: 2
+        splitTargets: 2,
+        friction: 0.92,
+        glow: 1.0
     },
     MOD_UCLU: {
-        attraction: 0.05,
-        spread: 0.2,
-        rotation: 0.02,
-        minRadius: 2,
+        attraction: 0.015,
+        spread: 0.12,
+        rotation: 0,
+        minRadius: 3.5,
         trail: true,
         repulsion: false,
-        splitTargets: 3
+        splitTargets: 3,
+        friction: 0.92,
+        glow: 1.0
     },
     MOD_DORTLU: {
-        attraction: 0.04,
-        spread: 0.2,
-        rotation: 0.02,
-        minRadius: 2,
+        attraction: 0.015,
+        spread: 0.12,
+        rotation: 0,
+        minRadius: 3.5,
         trail: true,
         repulsion: false,
-        splitTargets: 4
+        splitTargets: 4,
+        friction: 0.92,
+        glow: 1.0
     },
     MOD_PATLAMA: {
-        attraction: 0,
-        spread: 2.0,
+        attraction: 0.0,
+        spread: 2.5,
         rotation: 0,
         minRadius: 0,
         trail: true,
         repulsion: true,
-        repulsionForce: 1.5,
-        splitTargets: 1
+        repulsionForce: 2.5,
+        splitTargets: 1,
+        friction: 0.90,
+        glow: 1.5
     }
 };
 
@@ -100,6 +116,7 @@ export class PhysicsManager {
         this.rotation = 0.01;
         this.minRadius = 4;
         this.repulsionForce = 0;
+        this.glow = 1.0;
 
         this.trail = false;
         this.repulsion = false;
@@ -107,12 +124,13 @@ export class PhysicsManager {
 
         this.currentColor = { r: 0.2, g: 0.2, b: 0.2 };
         this.lerpSpeed = 0.06;
+        this.friction = 0.95;
     }
 
     setMode(mode) {
         if (mode !== this.targetMode && MODE_PHYSICS[mode]) {
             this.targetMode = mode;
-            console.log(`🎮 Mod değişti: ${mode}`);
+            console.log(`🎮 Mod değişti: ${mode}`, MODE_PHYSICS[mode]);
         }
     }
 
@@ -124,6 +142,9 @@ export class PhysicsManager {
         this.spread = this.lerp(this.spread, targetPhysics.spread, this.lerpSpeed);
         this.rotation = this.lerp(this.rotation, targetPhysics.rotation, this.lerpSpeed);
         this.minRadius = this.lerp(this.minRadius, targetPhysics.minRadius || 2, this.lerpSpeed);
+        this.friction = this.lerp(this.friction, targetPhysics.friction || 0.95, this.lerpSpeed);
+        this.glow = this.lerp(this.glow, targetPhysics.glow || 1.0, this.lerpSpeed);
+
         this.repulsionForce = this.lerp(
             this.repulsionForce,
             targetPhysics.repulsion ? targetPhysics.repulsionForce : 0,
@@ -167,7 +188,9 @@ export class PhysicsManager {
             trail: this.trail,
             repulsion: this.repulsion,
             repulsionForce: this.repulsionForce,
-            splitTargets: this.splitTargets
+            splitTargets: this.splitTargets,
+            friction: this.friction,
+            glow: this.glow
         };
     }
 }

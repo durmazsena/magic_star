@@ -8,9 +8,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
-import { ParticleSystem } from './ParticleSystem.js';
-import { PhysicsManager } from './PhysicsManager.js';
-import { WebSocketClient } from './WebSocketClient.js';
+import { ParticleSystem } from './ParticleSystem.js?v=8';
+import { PhysicsManager } from './PhysicsManager.js?v=8';
+import { WebSocketClient } from './WebSocketClient.js?v=8';
+
+console.log('%c🚀 Project Celestial v8.0 (Shader Fix & Performance) loaded', 'color: #00ff00; font-weight: bold;');
 
 class CelestialApp {
     constructor() {
@@ -129,12 +131,12 @@ class CelestialApp {
         const renderPass = new RenderPass(this.scene, this.camera);
         this.composer.addPass(renderPass);
 
-        // TRAIL GLOW - intense neon effect for lines
+        // TRAIL GLOW - dengeli neon effect
         const bloomPass = new UnrealBloomPass(
             new THREE.Vector2(window.innerWidth, window.innerHeight),
-            2.0,    // strength - güçlü
-            0.8,    // radius - geniş yayılım
-            0.1     // threshold - düşük
+            1.3,    // strength - dengeli (2.0 -> 1.3)
+            0.8,    // radius
+            0.1     // threshold
         );
         this.composer.addPass(bloomPass);
     }
